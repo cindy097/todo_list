@@ -1,258 +1,204 @@
+
 @extends('layouts.app')
 
 @section('content')
 
 <div class="mb-8">
-
-    <!-- Back Button -->
-    <a href="{{ route('todolists.index') }}" 
-        class="text-blue-600 font-medium hover:underline">
+    <a href="{{ route('todolists.index') }}" class="text-blue-600 font-medium hover:underline">
         ← Back to Lists
     </a>
 
-    <!-- Header -->
     <div class="flex items-center justify-between mt-4">
-        <h1 class="text-3xl font-bold text-gray-800">
-            {{ $todolist->title }}
-        </h1>
+        <h1 class="text-3xl font-bold text-gray-800">{{ $todolist->title }}</h1>
 
-        <!-- Add Task Button -->
-        <button 
-            onclick="document.getElementById('addTask').showModal()"
+        <button onclick="openModal('addTaskModal')"
             class="px-5 py-2.5 rounded-full font-semibold text-white 
-                bg-gradient-to-r from-violet-500 to-blue-500 
-                shadow-md hover:opacity-90 transition">
+                   bg-gradient-to-r from-violet-500 to-blue-500 
+                   shadow-md hover:opacity-90 transition">
             + Add Task
         </button>
     </div>
 
-    <!-- Description -->
     @if($todolist->description)
-    <p class="text-gray-600 mt-2">{{ $todolist->description }}</p>
+        <p class="text-gray-600 mt-2">{{ $todolist->description }}</p>
     @endif
-
 </div>
 
-
-<!-- TASK GRID -->
+<!-- KANBAN -->
 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
 
-    <!-- TODO COLUMN -->
     <div>
-        <h2 class="text-xl font-semibold mb-3 text-gray-800">To Do</h2>
-
-        <div id="todoColumn" class="space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
+        <h2 class="text-xl font-semibold mb-3">To Do</h2>
+        <div id="todoColumn" class="kanban-column space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
              data-status="todo" data-list-id="{{ $todolist->id }}">
-
-            @foreach ($tasks->where('status', 'todo') as $task)
-                @include('tasks.partials.card', ['task' => $task])
+            @foreach($tasks->where('status','todo')->sortBy('position') as $task)
+                @include('tasks.partials.card', ['task'=>$task])
             @endforeach
-
         </div>
     </div>
 
-    <!-- IN PROGRESS COLUMN -->
     <div>
-        <h2 class="text-xl font-semibold mb-3 text-gray-800">In Progress</h2>
-
-        <div id="inprogressColumn" class="space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
+        <h2 class="text-xl font-semibold mb-3">In Progress</h2>
+        <div id="inprogressColumn" class="kanban-column space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
              data-status="in_progress" data-list-id="{{ $todolist->id }}">
-
-            @foreach ($tasks->where('status', 'in_progress') as $task)
-                @include('tasks.partials.card', ['task' => $task])
+            @foreach($tasks->where('status','in_progress')->sortBy('position') as $task)
+                @include('tasks.partials.card', ['task'=>$task])
             @endforeach
-
         </div>
     </div>
 
-    <!-- DONE COLUMN -->
     <div>
-        <h2 class="text-xl font-semibold mb-3 text-gray-800">Done</h2>
-
-        <div id="doneColumn" class="space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
+        <h2 class="text-xl font-semibold mb-3">Done</h2>
+        <div id="doneColumn" class="kanban-column space-y-4 bg-gray-50 p-4 rounded-xl min-h-[300px]"
              data-status="done" data-list-id="{{ $todolist->id }}">
-
-            @foreach ($tasks->where('status', 'done') as $task)
-                @include('tasks.partials.card', ['task' => $task])
+            @foreach($tasks->where('status','done')->sortBy('position') as $task)
+                @include('tasks.partials.card', ['task'=>$task])
             @endforeach
-
         </div>
     </div>
 
 </div>
 
 
-
-<!-- MODAL: Add Task -->
-<dialog id="addTask" class="rounded-2xl backdrop:bg-black/30 p-0">
-    <form method="POST" action="{{ route('todolists.tasks.store', $todolist->id) }}" 
-          class="p-6 w-80 space-y-4">
-        @csrf
-
+<!-- ADD MODAL -->
+<div id="addTaskModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center hidden">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 space-y-4">
         <h2 class="text-xl font-semibold">Create Task</h2>
 
-        <input name="title" type="text" placeholder="Task name" required
-               class="w-full border rounded-lg px-3 py-2 focus:ring-blue-500">
+        <form method="POST" action="{{ route('todolists.tasks.store', $todolist->id) }}" class="space-y-4">
+            @csrf
 
-        <textarea name="description" placeholder="Description (optional)"
-                  class="w-full border rounded-lg px-3 py-2 focus:ring-blue-500"></textarea>
+            <input name="title" placeholder="Task name" required
+                   class="w-full border rounded-lg px-3 py-2">
 
-        <select name="priority" class="w-full border rounded-lg px-3 py-2">
-            <option value="low">Low priority</option>
-            <option value="medium" selected>Medium</option>
-            <option value="high">High</option>
-        </select>
+            <textarea name="description" placeholder="Description (optional)"
+                      class="w-full border rounded-lg px-3 py-2"></textarea>
 
-        <input name="deadline" type="date" 
-               class="w-full border rounded-lg px-3 py-2">
+            <select name="priority" class="w-full border rounded-lg px-3 py-2">
+                <option value="low">Low</option>
+                <option value="medium" selected>Medium</option>
+                <option value="high">High</option>
+            </select>
 
-        <div class="flex justify-end gap-3">
-            <button type="button" onclick="addTask.close()" 
-                    class="px-4 py-2 rounded-lg bg-gray-200">
-                Cancel
-            </button>
+            <input type="date" name="deadline" class="w-full border rounded-lg px-3 py-2">
 
-            <button class="px-4 py-2 rounded-lg bg-blue-600 text-white">
-                Save
-            </button>
-        </div>
-    </form>
-</dialog>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal('addTaskModal')" type="button" class="px-4 py-2 bg-gray-200 rounded-lg">Cancel</button>
+                <button class="px-4 py-2 bg-blue-600 text-white rounded-lg">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 
-
-
-<!-- MODAL: Edit Task -->
-<dialog id="editTask" class="rounded-2xl backdrop:bg-black/30 p-0">
-    <form method="POST" id="editTaskForm" class="p-6 w-80 space-y-4">
-        @csrf
-        @method('PUT')
-
+<!-- EDIT MODAL -->
+<div id="editTaskModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center hidden">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-xl p-6 space-y-4">
         <h2 class="text-xl font-semibold">Edit Task</h2>
 
-        <input id="task_title" name="title" type="text" required
-               class="w-full border rounded-lg px-3 py-2 focus:ring-blue-500">
+        <form method="POST" id="editTaskForm" class="space-y-4">
+            @csrf
+            @method('PUT')
 
-        <textarea id="task_description" name="description"
-                  class="w-full border rounded-lg px-3 py-2 focus:ring-blue-500"></textarea>
+            <input id="task_title" name="title" required class="w-full border rounded-lg px-3 py-2">
+            <textarea id="task_description" name="description" class="w-full border rounded-lg px-3 py-2"></textarea>
 
-        <select id="task_status" name="status"
-                class="w-full border rounded-lg px-3 py-2">
-            <option value="todo">To Do</option>
-            <option value="in_progress">In Progress</option>
-            <option value="done">Done</option>
-        </select>
+            <select id="task_status" name="status" class="w-full border rounded-lg px-3 py-2">
+                <option value="todo">To Do</option>
+                <option value="in_progress">In Progress</option>
+                <option value="done">Done</option>
+            </select>
 
-        <select id="task_priority" name="priority"
-                class="w-full border rounded-lg px-3 py-2">
-            <option value="low">Low</option>
-            <option value="medium">Medium</option>
-            <option value="high">High</option>
-        </select>
+            <select id="task_priority" name="priority" class="w-full border rounded-lg px-3 py-2">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+            </select>
 
-        <input id="task_deadline" name="deadline" type="date" 
-               class="w-full border rounded-lg px-3 py-2">
+            <input id="task_deadline" type="date" name="deadline" class="w-full border rounded-lg px-3 py-2">
 
-        <div class="flex justify-end gap-3">
-            <button type="button" onclick="editTask.close()" 
-                    class="px-4 py-2 rounded-lg bg-gray-200">
-                Cancel
-            </button>
+            <div class="flex justify-end gap-3">
+                <button onclick="closeModal('editTaskModal')" type="button" class="px-4 py-2 bg-gray-200 rounded-lg">Cancel</button>
+                <button class="px-4 py-2 bg-blue-600 text-white rounded-lg">Update</button>
+            </div>
+        </form>
+    </div>
+</div>
 
-            <button class="px-4 py-2 rounded-lg bg-blue-600 text-white">
-                Update
-            </button>
-        </div>
-    </form>
-</dialog>
 
+<!-- SortableJS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
 
 <script>
-function openEditTask(id, title, description, status, priority, deadline) {
-    document.getElementById('task_title').value = title;
-    document.getElementById('task_description').value = description;
-    document.getElementById('task_status').value = status;
-    document.getElementById('task_priority').value = priority;
-    document.getElementById('task_deadline').value = deadline;
+function openModal(id){ document.getElementById(id).classList.remove('hidden'); }
+function closeModal(id){ document.getElementById(id).classList.add('hidden'); }
 
-    document.getElementById('editTaskForm').action = `/todolists/{{ $todolist->id }}/tasks/${id}`;
+function openEditTask(id, title, description, status, priority, deadline){
+    document.getElementById('task_title').value = title ?? '';
+    document.getElementById('task_description').value = description ?? '';
+    document.getElementById('task_status').value = status ?? 'todo';
+    document.getElementById('task_priority').value = priority ?? 'medium';
+    document.getElementById('task_deadline').value = deadline ?? '';
 
-    document.getElementById('editTask').showModal();
+    document.getElementById('editTaskForm').action =
+        "/todolists/{{ $todolist->id }}/tasks/" + id;
+
+    openModal('editTaskModal');
 }
 </script>
 
+
+<!-- SORTABLE KANBAN -->
 <script>
-document.addEventListener("DOMContentLoaded", () => {
-    
-    const taskContainer = document.getElementById("taskContainer");
-    const listId = taskContainer.dataset.listId;
+document.addEventListener('DOMContentLoaded', () => {
 
-    Sortable.create(taskContainer, {
-        animation: 150,
-        ghostClass: 'opacity-50',
-        onEnd: function () {
-            let order = [];
-            taskContainer.querySelectorAll("[data-task-id]").forEach((el, index) => {
-                order.push({
-                    id: el.dataset.taskId,
-                    position: index
-                });
-            });
+    const columns = document.querySelectorAll('.kanban-column');
 
-            // Kirim ke backend
-            fetch(`/todolists/${listId}/tasks/reorder`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
-                },
-                body: JSON.stringify({ order })
-            });
-        }
-    });
-
-});
-</script>
-
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-
-    const columns = ["todoColumn", "inprogressColumn", "doneColumn"];
-
-    columns.forEach(colId => {
-        let column = document.getElementById(colId);
-
-        Sortable.create(column, {
-            group: "kanban",
+    columns.forEach(col => {
+        Sortable.create(col, {
+            group: 'kanban',
             animation: 150,
-            ghostClass: "opacity-50",
-            onEnd: function (evt) {
+            ghostClass: 'opacity-50',
 
-                let newStatus = column.dataset.status;
-                let listId = column.dataset.listId;
+            // cegah tombol Edit/Delete ikut drag
+            filter: ".edit-btn, .delete-btn",
+            preventOnFilter: false,
 
-                let order = [];
-                column.querySelectorAll("[data-task-id]").forEach((el, index) => {
-                    order.push({
-                        id: el.dataset.taskId,
-                        status: newStatus,
-                        position: index
-                    });
-                });
-
-                fetch(`/todolists/${listId}/tasks/reorder-status`, {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-CSRF-TOKEN": "{{ csrf_token() }}"
-                    },
-                    body: JSON.stringify({ order })
-                });
+            onAdd(evt) {
+                updateTaskPosition(evt);
+            },
+            onUpdate(evt) {
+                updateTaskPosition(evt);
             }
         });
     });
 
 });
+</script>
+
+<script>
+function updateTaskPosition(evt) {
+    const item = evt.item;
+    const taskId = item.dataset.taskId;
+
+    const newStatus = evt.to.dataset.status;
+    const listId = evt.to.dataset.listId;
+
+    // hitung posisi baru
+    const newPosition = [...evt.to.children].indexOf(item);
+
+    fetch(`/todolists/${listId}/tasks/${taskId}/reorder`, {
+        method: 'POST',
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-TOKEN": "{{ csrf_token() }}"
+        },
+        body: JSON.stringify({
+            status: newStatus,
+            position: newPosition
+        })
+    });
+}
 </script>
 
 @endsection

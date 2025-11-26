@@ -18,6 +18,7 @@ Route::get('/login', function () {
     return view('auth.login');
 })->name('login')->middleware('guest');
 
+
 // Login Action
 Route::post('/login', [AuthenticatedSessionController::class, 'store'])
     ->middleware('guest');

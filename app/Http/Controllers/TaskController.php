@@ -9,123 +9,138 @@ use Illuminate\Http\Request;
 class TaskController extends Controller
 {
     /**
-     * Menampilkan semua task dalam 1 list.
+     * Mengecek apakah user pemilik list.
      */
-    public function index(Todolist $todolist)
+    private function authorizeList(TodoList $todolist)
     {
         if ($todolist->user_id !== auth()->id()) {
-            abort(403);
+            abort(403, 'Unauthorized.');
         }
+    }
 
-        $tasks = $todolist->tasks()->orderBy('position')->get();
+    /**
+     * Mengecek apakah task benar milik list.
+     */
+    private function authorizeTask(TodoList $todolist, Task $task)
+    {
+        $this->authorizeList($todolist);
+
+        if ($task->todo_list_id !== $todolist->id) {
+            abort(403, 'Task does not belong to this list.');
+        }
+    }
+
+    /**
+     * Menampilkan semua task dalam list.
+     */
+    public function index(TodoList $todolist)
+    {
+        $this->authorizeList($todolist);
+
+        $tasks = $todolist->tasks()
+            ->orderBy('status')
+            ->orderBy('position')
+            ->get();
 
         return view('tasks.index', compact('tasks', 'todolist'));
     }
 
     /**
-     * Menyimpan task baru ke dalam sebuah list.
+     * Menyimpan task baru.
      */
     public function store(Request $request, TodoList $todolist)
     {
-        if ($todolist->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeList($todolist);
 
-        $request->validate([
-            'title' => 'required|min:3|max:100',
+        $data = $request->validate([
+            'title'       => 'required|min:3|max:100',
             'description' => 'nullable|max:500',
-            'priority' => 'required|in:low,medium,high',
-            'deadline' => 'nullable|date'
+            'priority'    => 'required|in:low,medium,high',
+            'deadline'    => 'nullable|date',
         ]);
 
-        Task::create([
-            'todo_list_id' => $todolist->id,
-            'title' => $request->title,
-            'description' => $request->description,
-            'priority' => $request->priority,
-            'deadline' => $request->deadline,
-            'status' => 'todo',
-            'position' => $todolist->tasks()->count(),
-        ]);
+        $data['todo_list_id'] = $todolist->id;
+        $data['status'] = 'todo';
+        $data['position'] = $todolist->tasks()->count();
 
-        return redirect()->back()->with('success', 'Tugas berhasil dibuat!');
+        Task::create($data);
+
+        return back()->with('success', 'Tugas berhasil dibuat!');
     }
 
     /**
-     * Mengupdate tugas.
+     * Mengupdate task.
      */
-public function update(Request $request, TodoList $todolist, Task $task)
-{
-    $validated = $request->validate([
-        'title'       => 'required|string|max:255',
-        'description' => 'nullable|string|max:1000',
-        'status'      => 'required|in:todo,in_progress,done',
-        'priority'    => 'required|in:low,medium,high',
-        'deadline'    => 'nullable|date',
-    ]);
-
-    $task->update([
-        'title'        => $validated['title'],
-        'description'  => $validated['description'] ?? null,
-        'status'       => $validated['status'],
-        'priority'     => $validated['priority'],
-        'deadline'     => $validated['deadline'] ?? null,
-
-        // ❗ PENTING: harus pakai string
-        'todo_list_id' => $todolist->id,
-    ]);
-
-    return redirect()->route('todolists.tasks.index', $todolist->id)
-        ->with('success', 'Task updated successfully');
-}
-
-    /**
-     * Drag & drop.
-     */
-
-    public function reorder(Request $request, TodoList $todolist)
+    public function update(Request $request, TodoList $todolist, Task $task)
     {
-        if ($todolist->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeTask($todolist, $task);
 
-        foreach ($request->order as $taskData) {
-        Task::where('id', $taskData['id'])
-            ->where('todo_list_id', $todolist->id)
-            ->update(['position' => $taskData['position']]);
+        $data = $request->validate([
+            'title'       => 'required|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'status'      => 'required|in:todo,in_progress,done',
+            'priority'    => 'required|in:low,medium,high',
+            'deadline'    => 'nullable|date',
+        ]);
+
+        $task->update($data);
+
+        return redirect()->route('todolists.tasks.index', $todolist->id)
+            ->with('success', 'Tugas berhasil diperbarui!');
     }
 
-    return response()->json(['status' => 'success']);
+    /**
+     * Reorder satu task (perpindahan kolom/status + posisi).
+     */
+    public function reorder(Request $request, TodoList $todolist, Task $task)
+    {
+        $this->authorizeTask($todolist, $task);
+
+        $data = $request->validate([
+            'status'   => 'required|in:todo,in_progress,done',
+            'position' => 'required|integer|min:0',
+        ]);
+
+        $task->update($data);
+
+        return response()->json(['success' => true]);
     }
 
+    /**
+     * Reorder massal drag & drop (semua task dalam kolom).
+     */
     public function reorderStatus(Request $request, TodoList $todolist)
     {
-        if ($todolist->user_id !== auth()->id()) {
-            abort(403);
-        }
+        $this->authorizeList($todolist);
+
+        $request->validate([
+            'order' => 'required|array',
+            'order.*.id'       => 'required|exists:tasks,id',
+            'order.*.status'   => 'required|in:todo,in_progress,done',
+            'order.*.position' => 'required|integer',
+        ]);
 
         foreach ($request->order as $taskData) {
-        Task::where('id', $taskData['id'])
-            ->where('todo_list_id', $todolist->id)
-            ->update([
-                'status' => $taskData['status'],
-                'position' => $taskData['position'],]);
+            Task::where('id', $taskData['id'])
+                ->where('todo_list_id', $todolist->id)
+                ->update([
+                    'status'   => $taskData['status'],
+                    'position' => $taskData['position'],
+                ]);
         }
 
-    return response()->json(['status' => 'ok']);
+        return response()->json(['status' => 'ok']);
     }
 
     /**
-     * Menghapus task dari sebuah list.
+     * Menghapus task.
      */
     public function destroy(TodoList $todolist, Task $task)
     {
-        if ($todolist->user_id !== auth()->id() || $task->todo_list_id !== $todolist->id) {
-            abort(403);
-        }
+        $this->authorizeTask($todolist, $task);
 
         $task->delete();
 
-        return redirect()->back()->with('success', 'Tugas berhasil dihapus!');
+        return back()->with('success', 'Tugas berhasil dihapus!');
     }
 }
